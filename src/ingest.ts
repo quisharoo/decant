@@ -115,6 +115,15 @@ import {
   parseCursorSession,
   readCursorSource,
 } from "./sources/cursor.ts";
+import {
+  type CursorDesktopRef,
+  type CursorDesktopSession,
+  cursorDesktopDatabasePath,
+  cursorDesktopSourcePath,
+  listCursorDesktopSessions,
+  loadCursorDesktopSession,
+  parseCursorDesktopSession,
+} from "./sources/cursor-desktop.ts";
 import { parseGeminiSession } from "./sources/gemini.ts";
 import { parseHermesSession } from "./sources/hermes.ts";
 import {
@@ -173,6 +182,7 @@ export interface IngestConfig {
   opencodeExtraConfigPath?: string;
   opencodeModelsPath?: string;
   cursorDir?: string;
+  cursorDesktopDir?: string;
   copilotDir?: string;
   vscodeCopilotDir?: string;
   vscodeCopilotInsidersDir?: string;
@@ -221,6 +231,7 @@ export interface SourceFile {
   archived: boolean;
   opencode?: OpenCodeSessionRef;
   hermes?: HermesSessionRef;
+  cursorDesktop?: CursorDesktopRef;
   hermesUnreadable?: ReadonlySet<string>;
   hermesPartialDiscovery?: { listed: ReadonlySet<string> };
 }
@@ -270,6 +281,9 @@ export function discover(
   if (config.cursorDir != null) {
     collect(config.cursorDir, "cursor", false, (name) => name === CURSOR_STORE_NAME, out);
   }
+  if (config.cursorDesktopDir != null) {
+    out.push(...discoverCursorDesktop(cursorDesktopDatabasePath(config.cursorDesktopDir), warn));
+  }
   if (config.copilotDir != null) {
     collectCopilot(config.copilotDir, out);
   }
@@ -282,7 +296,9 @@ export function discover(
   }
   return out.filter(
     (file) =>
-      (file.tool !== "cursor" || isCursorConversationStore(file.path)) &&
+      (file.tool !== "cursor" ||
+        file.cursorDesktop != null ||
+        isCursorConversationStore(file.path)) &&
       (file.tool !== "atif" || isAtifDocument(file.path)),
   );
 }
@@ -559,6 +575,27 @@ function isEmptyDatabase(path: string): boolean {
   }
 }
 
+function discoverCursorDesktop(dbPath: string, warn: DiscoveryWarn): SourceFile[] {
+  if (!existsSync(dbPath)) {
+    return [];
+  }
+  try {
+    return listCursorDesktopSessions(canonicalPath(dbPath)).map((ref) => ({
+      tool: "cursor" as const,
+      path: cursorDesktopSourcePath(ref),
+      archived: false,
+      cursorDesktop: ref,
+    }));
+  } catch (error) {
+    warn("Cursor desktop database could not be listed.", {
+      "event.name": "decant.ingest.cursor_desktop_list_failed",
+      "file.path": dbPath,
+      "error.message": `Cursor desktop database could not be read (${errorCode(error)})`,
+    });
+    return [];
+  }
+}
+
 function hermesErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -831,9 +868,11 @@ export function sync(
               ? syncOpenCodeSession(db, file, file.opencode, opencode, mcpServers)
               : file.hermes != null
                 ? syncHermesSession(db, file, file.hermes, hermes)
-                : file.tool === "cursor"
-                  ? syncCursorStore(db, file)
-                  : syncAtifFile(db, file);
+                : file.cursorDesktop != null
+                  ? syncCursorDesktopSession(db, file, file.cursorDesktop)
+                  : file.tool === "cursor"
+                    ? syncCursorStore(db, file)
+                    : syncAtifFile(db, file);
           if (outcome.kind === "ingested") {
             report.ingested += 1;
             reportIssues(outcome.issues);
@@ -1720,6 +1759,53 @@ function unreadableArchivedCopy(
     }
   }
   return null;
+}
+
+function syncCursorDesktopSession(
+  db: Database,
+  file: SourceFile,
+  ref: CursorDesktopRef,
+): SessionSyncOutcome {
+  const hash = `${ref.fingerprint}#${ref.composerId}`;
+  const prior = queryRow<{ hash: string | null; ingest_revision: number }>(
+    db,
+    "SELECT hash, ingest_revision FROM ingest_source WHERE path = ?1",
+    [file.path],
+  );
+  if (prior?.hash === hash && prior.ingest_revision === INGEST_PIPELINE_REVISION) {
+    return { kind: "skipped" };
+  }
+  let loaded: CursorDesktopSession | null;
+  try {
+    loaded = loadCursorDesktopSession(ref);
+  } catch (error) {
+    logger.warning("Source file could not be read.", {
+      "event.name": "decant.ingest.source_read_failed",
+      "file.path": file.path,
+      "error.type": "cursor_desktop_read",
+      "error.message": `Cursor desktop session could not be read (${errorCode(error)})`,
+    });
+    return { kind: "failed" };
+  }
+  if (loaded == null) {
+    return { kind: "skipped" };
+  }
+  const parsed = parseCursorDesktopSession(ref.composerId, ref.projectPath, loaded);
+  const prepared: Prepared = {
+    file,
+    lineCount: loaded.bubbles.length,
+    mtime: Math.trunc(Date.parse(parsed.session.endedAt ?? "") / 1000) || 0,
+    size: 0,
+    hash,
+  };
+  const outcome = writeIngestedFile(db, prepared, parsed);
+  return outcome.kind === "tombstoned"
+    ? { kind: "tombstoned" }
+    : {
+        kind: "ingested",
+        issues: parsed.issues,
+        sessionIds: [outcome.sessionId, ...outcome.affectedSessionIds],
+      };
 }
 
 /** A Cursor CLI chat is a SQLite store, with `meta.json` beside it for a chat

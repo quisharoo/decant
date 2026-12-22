@@ -13,6 +13,7 @@ export interface Config {
   opencodeExtraConfigPath?: string;
   opencodeModelsPath?: string;
   cursorDir: string;
+  cursorDesktopDir?: string;
   copilotDir: string;
   vscodeCopilotDir: string;
   vscodeCopilotInsidersDir?: string;
@@ -28,6 +29,7 @@ export interface ConfigOverrides {
   geminiDir?: string | null;
   opencodeDir?: string | null;
   cursorDir?: string | null;
+  cursorDesktopDir?: string | null;
   copilotDir?: string | null;
   vscodeCopilotDir?: string | null;
   atifDir?: string | null;
@@ -68,6 +70,10 @@ export function resolveConfig(overrides: ConfigOverrides = {}): Config {
       nonEmpty(env.OPENCODE_MODELS_PATH) ??
       join(xdgCache ?? join(home, ".cache"), "opencode", "models.json"),
     cursorDir: overrides.cursorDir ?? env.DECANT_CURSOR_DIR ?? join(home, ".cursor", "chats"),
+    cursorDesktopDir:
+      overrides.cursorDesktopDir ??
+      nonEmpty(env.DECANT_CURSOR_DESKTOP_DIR) ??
+      join(vscodeAppDataDir(overrides.platform ?? process.platform, env, home), "Cursor", "User"),
     // COPILOT_HOME relocates all of Copilot CLI's data, session state included.
     copilotDir:
       overrides.copilotDir ??

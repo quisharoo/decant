@@ -20,6 +20,7 @@ import {
   type SyncProgress,
   type SyncReport,
 } from "./ingest.ts";
+import { CURSOR_DESKTOP_DATABASE_NAME } from "./sources/cursor-desktop.ts";
 
 export const DEFAULT_SYNC_INTERVAL_MS = 45_000;
 export const DEFAULT_DEBOUNCE_MS = 1_500;
@@ -324,6 +325,20 @@ export function watchRoots(config: Config): WatchRoot[] {
       : []),
     ...(config.cursorDir != null
       ? [{ dir: config.cursorDir, recursive: true, accepts: () => cursorEvents }]
+      : []),
+    ...(config.cursorDesktopDir != null
+      ? [
+          {
+            dir: join(config.cursorDesktopDir, "globalStorage"),
+            recursive: false,
+            polled: true,
+            accepts: () =>
+              openCodeEvents(
+                join(config.cursorDesktopDir ?? "", "globalStorage"),
+                (name) => name === CURSOR_DESKTOP_DATABASE_NAME,
+              ),
+          },
+        ]
       : []),
     ...(config.copilotDir != null
       ? [

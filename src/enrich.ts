@@ -214,6 +214,11 @@ const CURSOR_FILE_TOOLS: FileToolTable = {
   Read: { key: "path", operation: "read" },
   StrReplace: { key: "path", operation: "edit" },
   Write: { key: "path", operation: "write" },
+  read_file: { key: "target_file", fallbackKey: "targetFile", operation: "read" },
+  read_file_v2: { key: "path", fallbackKey: "targetFile", operation: "read" },
+  edit_file: { key: "target_file", fallbackKey: "relativeWorkspacePath", operation: "edit" },
+  edit_file_v2: { key: "path", fallbackKey: "relativeWorkspacePath", operation: "edit" },
+  search_replace: { key: "file_path", fallbackKey: "relativeWorkspacePath", operation: "edit" },
 };
 
 // Copilot CLI's file tools take an absolute `path`. A finished tool reports

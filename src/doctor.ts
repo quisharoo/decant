@@ -134,7 +134,9 @@ function sourceRoots(config: Config, tool: Tool): string[] {
         ? [config.opencodeDir]
         : [config.opencodeDir, config.opencodeDb];
     case "cursor":
-      return [config.cursorDir];
+      return config.cursorDesktopDir == null
+        ? [config.cursorDir]
+        : [config.cursorDir, config.cursorDesktopDir];
     case "copilot":
       return [config.copilotDir];
     case "vscode_copilot":

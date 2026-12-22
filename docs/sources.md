@@ -114,6 +114,11 @@ Decant reads those stores read-only and skips chats whose `meta.json` records
 no conversation. A subagent's store has no `meta.json`, so Decant reads it
 when the store names its parent chat and files it under that chat.
 
+The Cursor editor is experimental. Decant reads its chats read-only from
+`globalStorage/state.vscdb` in Cursor's `User` directory, or in
+`DECANT_CURSOR_DESKTOP_DIR`. Cursor does not document this format, so a release
+can change it.
+
 Cursor records no token usage, so Decant shows tokens and cost for Cursor
 sessions as unavailable instead of $0. `--path` also accepts a Cursor
 `store.db`.
@@ -160,7 +165,8 @@ Decant reads both the `.jsonl` change log that VS Code 1.109 and later write
 and the `.json` file earlier builds wrote, read-only. `--path` also accepts a
 chat session file inside VS Code's storage layout.
 
-Decant does not read Cursor, Windsurf, or other editors built from VS Code.
+This source does not cover Windsurf or other editors built from VS Code. See
+[Cursor CLI](#cursor-cli) for the Cursor editor.
 Sessions that Copilot CLI, Claude, or Codex run inside VS Code keep their
 transcripts in those tools' own stores, which Decant reads as those sources.
 

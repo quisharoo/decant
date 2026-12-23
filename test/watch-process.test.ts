@@ -14,17 +14,13 @@ interface SyncCompleted {
   "sync.files.ingested"?: number;
 }
 
+// Every source the watch command can read gets an empty directory, so the
+// child process never reads the developer's own sessions.
 function sourceDirs(root: string): Record<string, string> {
-  const dirs = {
-    claude: join(root, "claude", "projects"),
-    codex: join(root, "codex"),
-    gemini: join(root, "gemini"),
-    opencode: join(root, "opencode"),
-    cursor: join(root, "cursor"),
-    copilot: join(root, "copilot"),
-    "vscode-copilot": join(root, "vscode", "User"),
-    atif: join(root, "atif"),
-  };
+  const help = Bun.spawnSync(["bun", "src/cli.ts", "watch", "--help"], { cwd: repoRoot });
+  const names = [...help.stdout.toString().matchAll(/--([a-z-]+)-dir\b/g)].map((m) => m[1] ?? "");
+  if (!names.includes("claude")) throw new Error("watch --help lists no --claude-dir");
+  const dirs = Object.fromEntries(names.map((name) => [name, join(root, name)]));
   for (const dir of Object.values(dirs)) mkdirSync(dir, { recursive: true });
   return dirs;
 }

@@ -131,6 +131,54 @@ describe("Cursor desktop ingest", () => {
     }
   });
 
+  test("a token in a chat, its title or a tool result never reaches the archive", () => {
+    const { cursor, config, dbPath } = stage("redacted");
+    const token = ["ghp", "_", "Q7".repeat(18)].join("");
+    put(cursor, "cursorDiskKV", "composerData:c1", {
+      composerId: "c1",
+      name: `rotate ${token}`,
+      createdAt: 1793527200000,
+      lastUpdatedAt: 1793527260000,
+      fullConversationHeadersOnly: ["z1", "b2"].map((bubbleId) => ({ bubbleId })),
+    });
+    put(cursor, "cursorDiskKV", "bubbleId:c1:z1", {
+      type: 1,
+      text: `my token is ${token}`,
+      createdAt: "2026-11-01T10:00:00.000Z",
+    });
+    put(cursor, "cursorDiskKV", "bubbleId:c1:b2", {
+      type: 2,
+      text: "",
+      createdAt: "2026-11-01T10:00:10.000Z",
+      toolFormerData: {
+        name: "run_terminal_command_v2",
+        toolCallId: "call-1",
+        status: "completed",
+        params: JSON.stringify({ command: `gh auth login --with-token ${token}` }),
+        result: JSON.stringify({ output: token }),
+      },
+    });
+    const db = openDb(dbPath);
+    try {
+      expect(sync(db, config)).toMatchObject({ ingested: 1, failed: 0 });
+      expect(db.query("SELECT title FROM session").get()).toEqual({
+        title: "rotate [REDACTED:github_token]",
+      });
+      const tables = db
+        .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '%fts%'")
+        .all() as { name: string }[];
+      for (const { name } of tables) {
+        for (const row of db.query(`SELECT * FROM "${name}"`).all() as Record<string, unknown>[]) {
+          expect(JSON.stringify(row)).not.toContain(token);
+        }
+      }
+      expect(search(db, token, 10)).toHaveLength(0);
+    } finally {
+      closeDb(db);
+      cursor.close();
+    }
+  });
+
   test("skips an unchanged chat and picks up a new message while Cursor holds the database", () => {
     const { cursor, config, dbPath } = stage("append");
     const db = openDb(dbPath);

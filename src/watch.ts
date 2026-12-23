@@ -20,7 +20,10 @@ import {
   type SyncProgress,
   type SyncReport,
 } from "./ingest.ts";
-import { CURSOR_DESKTOP_DATABASE_NAME } from "./sources/cursor-desktop.ts";
+import {
+  CURSOR_DESKTOP_DATABASE_NAME,
+  cursorDesktopContentSignature,
+} from "./sources/cursor-desktop.ts";
 
 export const DEFAULT_SYNC_INTERVAL_MS = 45_000;
 export const DEFAULT_DEBOUNCE_MS = 1_500;
@@ -256,6 +259,29 @@ function openCodeEvents(dir: string, isDatabase: (name: string) => boolean): Eve
   };
 }
 
+/**
+ * Cursor's editor writes UI state to the same database as its chats, many
+ * times a minute, so a changed file says little. A file change only prompts a
+ * read of the chat rows' count, total size and highest rowid, and a sync runs
+ * when those changed.
+ */
+export function cursorDesktopEvents(dir: string): EventFilter {
+  const dbPath = join(dir, CURSOR_DESKTOP_DATABASE_NAME);
+  const fileChanged = openCodeEvents(dir, (name) => name === CURSOR_DESKTOP_DATABASE_NAME);
+  let content = cursorDesktopContentSignature(dbPath);
+  return (filename) => {
+    if (!fileChanged(filename)) {
+      return false;
+    }
+    const next = cursorDesktopContentSignature(dbPath);
+    if (next === content) {
+      return false;
+    }
+    content = next;
+    return true;
+  };
+}
+
 function databaseFor(filename: string, isDatabase: (name: string) => boolean): string | null {
   if (isDatabase(filename)) {
     return filename;
@@ -333,10 +359,7 @@ export function watchRoots(config: Config): WatchRoot[] {
             recursive: false,
             polled: true,
             accepts: () =>
-              openCodeEvents(
-                join(config.cursorDesktopDir ?? "", "globalStorage"),
-                (name) => name === CURSOR_DESKTOP_DATABASE_NAME,
-              ),
+              cursorDesktopEvents(join(config.cursorDesktopDir ?? "", "globalStorage")),
           },
         ]
       : []),

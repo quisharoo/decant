@@ -61,6 +61,12 @@ By default Decant discovers:
   sync, and never fetches a catalog. When the file is missing (logged at info
   level) or unreadable (a warning), the context window stays unknown, and the
   affected sessions are re-derived once on the first sync that can read it.
+- Cursor editor chats (experimental) in `globalStorage/state.vscdb` under
+  Cursor's `User` directory, or the directory from `--cursor-desktop-dir` or
+  `DECANT_CURSOR_DESKTOP_DIR`. Decant opens the database read-only and reads
+  each chat from one snapshot. Each chat is a virtual source
+  `<database>#<chat id>`, re-ingested when its chat rows, message sizes, or
+  project change. See [Sources](sources.md#cursor-cli) for the caveats.
 - Cursor CLI chats under `~/.cursor/chats/<workspace>/<chat>/`, or the
   directory from `--cursor-dir` or `DECANT_CURSOR_DIR`. Each chat is a SQLite
   `store.db` with a `meta.json` beside it. Decant reads chats whose

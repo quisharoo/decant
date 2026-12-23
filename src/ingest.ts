@@ -1774,7 +1774,10 @@ function syncCursorDesktopSession(
     "SELECT hash, ingest_revision FROM ingest_source WHERE path = ?1",
     [file.path],
   );
-  if (prior?.hash === hash && prior.ingest_revision === INGEST_PIPELINE_REVISION) {
+  if (
+    (prior?.hash === hash && prior.ingest_revision === INGEST_PIPELINE_REVISION) ||
+    (prior != null && ref.projectPathPending)
+  ) {
     return { kind: "skipped" };
   }
   let loaded: CursorDesktopSession | null;

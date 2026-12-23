@@ -30,17 +30,42 @@ export interface CursorDesktopRef {
   composerId: string;
   fingerprint: string;
   projectPath: string | null;
+  projectPathPending: boolean;
 }
 
 export interface CursorDesktopSession {
   composer: JsonObject;
+  problem: string | null;
   bubbles: { bubbleId: string; value: Json | undefined; problem: string | null }[];
 }
 
-type Row = { key: string; value: string | null };
+type SizedRow = { key: string; value: string | null; oversized: number; bytes: number };
+
+const sizedValue = `CASE WHEN octet_length(value) <= ${MAX_RECORD_BYTES} THEN CAST(value AS TEXT) END AS value,
+  octet_length(value) > ${MAX_RECORD_BYTES} AS oversized, octet_length(value) AS bytes`;
 
 export function cursorDesktopDatabasePath(userDir: string): string {
   return join(userDir, "globalStorage", CURSOR_DESKTOP_DATABASE_NAME);
+}
+
+export function cursorDesktopContentSignature(dbPath: string): string {
+  try {
+    return withSnapshot(
+      dbPath,
+      (db) =>
+        db
+          .query<{ signature: string }, []>(
+            `SELECT count(*) || ':' || coalesce(sum(octet_length(value)), 0) || ':' ||
+                  coalesce(max(rowid), 0) AS signature
+             FROM cursorDiskKV
+            WHERE (key >= 'composerData:' AND key < 'composerData;')
+               OR (key >= 'bubbleId:' AND key < 'bubbleId;')`,
+          )
+          .get()?.signature ?? "",
+    );
+  } catch {
+    return "-";
+  }
 }
 
 export function cursorDesktopSourcePath(ref: CursorDesktopRef): string {
@@ -48,8 +73,8 @@ export function cursorDesktopSourcePath(ref: CursorDesktopRef): string {
 }
 
 export function listCursorDesktopSessions(dbPath: string): CursorDesktopRef[] {
-  return withDatabase(dbPath, (db) => {
-    const projects = projectPaths(db, dirname(dirname(dbPath)));
+  return withSnapshot(dbPath, (db) => {
+    const { paths: projects, complete } = projectPaths(db, dirname(dirname(dbPath)));
     const sizes = new Map(
       db
         .query<{ id: string; count: number; bytes: number }, []>(
@@ -61,25 +86,27 @@ export function listCursorDesktopSessions(dbPath: string): CursorDesktopRef[] {
         .map((row) => [row.id, `${row.count}:${row.bytes}`]),
     );
     const refs: CursorDesktopRef[] = [];
-    const rows = db.query<Row, []>(
-      `SELECT key, CAST(value AS TEXT) AS value FROM cursorDiskKV
+    const rows = db.query<SizedRow, []>(
+      `SELECT key, ${sizedValue} FROM cursorDiskKV
         WHERE key >= 'composerData:' AND key < 'composerData;' ORDER BY key`,
     );
-    for (const { key, value } of rows.iterate()) {
-      const composer = parseObject(value);
-      if (composer == null || conversationHeaders(composer).length === 0) {
+    for (const { key, value, oversized, bytes } of rows.iterate()) {
+      const composerId = key.slice("composerData:".length);
+      const composer = oversized ? null : parseObject(value);
+      if (!oversized && (composer == null || conversationHeaders(composer).length === 0)) {
         continue;
       }
-      const composerId = key.slice("composerData:".length);
       const projectPath =
-        workspaceUriPath(get(composer.workspaceIdentifier, "uri")) ??
+        workspaceUriPath(get(composer?.workspaceIdentifier, "uri")) ??
         projects.get(composerId) ??
         null;
+      const content = oversized ? `oversized:${bytes}` : Bun.hash(`${value}`).toString(16);
       refs.push({
         dbPath,
         composerId,
         projectPath,
-        fingerprint: `desktop:${Bun.hash(`${value}\n${projectPath}`).toString(16)}:${
+        projectPathPending: projectPath == null && !complete,
+        fingerprint: `desktop:${content}:${Bun.hash(`${projectPath}`).toString(16)}:${
           sizes.get(composerId) ?? "0:0"
         }`,
       });
@@ -89,43 +116,46 @@ export function listCursorDesktopSessions(dbPath: string): CursorDesktopRef[] {
 }
 
 export function loadCursorDesktopSession(ref: CursorDesktopRef): CursorDesktopSession | null {
-  return withDatabase(ref.dbPath, (db) => {
-    const statement = db.query<{ value: string | null; oversized: number }, [string]>(
-      `SELECT CASE WHEN octet_length(value) <= ${MAX_RECORD_BYTES} THEN CAST(value AS TEXT) END AS value,
-              octet_length(value) > ${MAX_RECORD_BYTES} AS oversized
-         FROM cursorDiskKV WHERE key = ?1`,
+  return withSnapshot(ref.dbPath, (db) => {
+    const statement = db.query<SizedRow, [string]>(
+      `SELECT key, ${sizedValue} FROM cursorDiskKV WHERE key = ?1`,
     );
-    const composer = parseObject(statement.get(`composerData:${ref.composerId}`)?.value ?? null);
+    const composerRow = statement.get(`composerData:${ref.composerId}`);
+    if (composerRow?.oversized) {
+      return { composer: {}, problem: RECORD_LIMIT_MESSAGE, bubbles: [] };
+    }
+    const composer = parseObject(composerRow?.value ?? null);
     if (composer == null) {
       return null;
     }
-    const bubbles = conversationHeaders(composer).map(({ bubbleId }) => {
-      const row = statement.get(`bubbleId:${ref.composerId}:${bubbleId}`);
-      if (row?.oversized) {
-        return { bubbleId, value: undefined, problem: RECORD_LIMIT_MESSAGE };
-      }
-      if (row?.value == null) {
-        const inline = get(composer.conversationMap, bubbleId);
-        return inline === undefined
-          ? { bubbleId, value: undefined, problem: "Cursor message is missing from the database" }
-          : { bubbleId, value: inline, problem: null };
-      }
-      try {
-        return { bubbleId, value: parseSourceJson(row.value) as Json, problem: null };
-      } catch {
-        return { bubbleId, value: undefined, problem: "Cursor message is not valid JSON" };
-      }
-    });
-    return { composer, bubbles };
+    const bubbles = conversationHeaders(composer).flatMap(
+      ({ bubbleId }): CursorDesktopSession["bubbles"] => {
+        const row = statement.get(`bubbleId:${ref.composerId}:${bubbleId}`);
+        if (row?.oversized) {
+          return [{ bubbleId, value: undefined, problem: RECORD_LIMIT_MESSAGE }];
+        }
+        if (row?.value == null) {
+          const inline = get(composer.conversationMap, bubbleId);
+          return inline === undefined ? [] : [{ bubbleId, value: inline, problem: null }];
+        }
+        try {
+          return [{ bubbleId, value: parseSourceJson(row.value) as Json, problem: null }];
+        } catch {
+          return [{ bubbleId, value: undefined, problem: "Cursor message is not valid JSON" }];
+        }
+      },
+    );
+    return { composer, problem: null, bubbles };
   });
 }
 
 export function parseCursorDesktopSession(
   composerId: string,
   projectPath: string | null,
-  { composer, bubbles }: CursorDesktopSession,
+  { composer, problem, bubbles }: CursorDesktopSession,
 ): ParsedSession {
-  const issues: ParsedSession["issues"] = [];
+  const issues: ParsedSession["issues"] =
+    problem == null ? [] : [{ code: "unparsed_line", lineNo: null, error: problem, rawLine: null }];
   const messages: NormalizedMessage[] = [];
   const unknownTypes: UnknownTypes = new Map();
   let model: string | null = null;
@@ -269,8 +299,12 @@ function conversationHeaders(composer: JsonObject): { bubbleId: string }[] {
     : [];
 }
 
-function projectPaths(db: Database, userDir: string): Map<string, string> {
+function projectPaths(
+  db: Database,
+  userDir: string,
+): { paths: Map<string, string>; complete: boolean } {
   const paths = new Map<string, string>();
+  let complete = true;
   const workspaces = join(userDir, "workspaceStorage");
   for (const name of listDirectory(workspaces)) {
     try {
@@ -286,14 +320,16 @@ function projectPaths(db: Database, userDir: string): Map<string, string> {
           }
         });
       }
-    } catch {}
+    } catch {
+      complete = false;
+    }
   }
   for (const composer of itemComposers(db, "composer.composerHeaders")) {
     const id = asString(get(composer, "composerId"));
     const path = workspaceUriPath(get(get(composer, "workspaceIdentifier"), "uri"));
     if (id != null && path != null) paths.set(id, path);
   }
-  return paths;
+  return { paths, complete };
 }
 
 function itemComposers(db: Database, key: string): Json[] {
@@ -331,6 +367,17 @@ function withDatabase<T>(path: string, read: (db: Database) => T): T {
   } finally {
     db.close(false);
   }
+}
+
+function withSnapshot<T>(path: string, read: (db: Database) => T): T {
+  return withDatabase(path, (db) => {
+    db.run("BEGIN");
+    try {
+      return read(db);
+    } finally {
+      db.run("COMMIT");
+    }
+  });
 }
 
 function listDirectory(path: string): string[] {

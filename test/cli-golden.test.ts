@@ -226,6 +226,8 @@ describe("CLI golden parity", () => {
         opencodeDir,
         "--cursor-dir",
         cursorDir,
+        "--cursor-desktop-dir",
+        `${cursorDir}-desktop`,
         "--copilot-dir",
         copilotDir,
         "--vscode-copilot-dir",

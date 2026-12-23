@@ -105,6 +105,8 @@ async function syncedCase(): Promise<{ dbPath: string }> {
     fixtureCase.opencodeDir,
     "--cursor-dir",
     fixtureCase.cursorDir,
+    "--cursor-desktop-dir",
+    `${fixtureCase.cursorDir}-desktop`,
     "--copilot-dir",
     fixtureCase.copilotDir,
     "--vscode-copilot-dir",

@@ -33,6 +33,7 @@ export function registerSyncCommands(ctx: CliContext): void {
     geminiDir?: string;
     opencodeDir?: string;
     cursorDir?: string;
+    cursorDesktopDir?: string;
     copilotDir?: string;
     vscodeCopilotDir?: string;
     atifDir?: string;
@@ -89,6 +90,7 @@ export function registerSyncCommands(ctx: CliContext): void {
           geminiDir: commandOptions.geminiDir,
           opencodeDir: commandOptions.opencodeDir,
           cursorDir: commandOptions.cursorDir,
+          cursorDesktopDir: commandOptions.cursorDesktopDir,
           copilotDir: commandOptions.copilotDir,
           vscodeCopilotDir: commandOptions.vscodeCopilotDir,
           atifDir: commandOptions.atifDir,
@@ -107,6 +109,7 @@ export function registerSyncCommands(ctx: CliContext): void {
     .option("--gemini-dir <dir>", "override the Gemini CLI tmp directory")
     .option("--opencode-dir <dir>", "override the OpenCode data directory")
     .option("--cursor-dir <dir>", "override the Cursor CLI chats directory")
+    .option("--cursor-desktop-dir <dir>", "override the Cursor editor User directory")
     .option("--copilot-dir <dir>", "override the GitHub Copilot CLI session-state directory")
     .option(
       "--vscode-copilot-dir <dir>",
@@ -128,6 +131,7 @@ export function registerSyncCommands(ctx: CliContext): void {
         geminiDir?: string;
         opencodeDir?: string;
         cursorDir?: string;
+        cursorDesktopDir?: string;
         copilotDir?: string;
         vscodeCopilotDir?: string;
         atifDir?: string;
@@ -154,6 +158,7 @@ export function registerSyncCommands(ctx: CliContext): void {
     .option("--gemini-dir <dir>", "override the Gemini CLI tmp directory")
     .option("--opencode-dir <dir>", "override the OpenCode data directory")
     .option("--cursor-dir <dir>", "override the Cursor CLI chats directory")
+    .option("--cursor-desktop-dir <dir>", "override the Cursor editor User directory")
     .option("--copilot-dir <dir>", "override the GitHub Copilot CLI session-state directory")
     .option(
       "--vscode-copilot-dir <dir>",
@@ -180,6 +185,7 @@ export function registerSyncCommands(ctx: CliContext): void {
         geminiDir?: string;
         opencodeDir?: string;
         cursorDir?: string;
+        cursorDesktopDir?: string;
         copilotDir?: string;
         vscodeCopilotDir?: string;
         atifDir?: string;
@@ -196,6 +202,7 @@ export function registerSyncCommands(ctx: CliContext): void {
             geminiDir: commandOptions.geminiDir,
             opencodeDir: commandOptions.opencodeDir,
             cursorDir: commandOptions.cursorDir,
+            cursorDesktopDir: commandOptions.cursorDesktopDir,
             copilotDir: commandOptions.copilotDir,
             vscodeCopilotDir: commandOptions.vscodeCopilotDir,
             atifDir: commandOptions.atifDir,
@@ -234,6 +241,7 @@ export function registerSyncCommands(ctx: CliContext): void {
     .option("--gemini-dir <dir>", "override the Gemini CLI tmp directory")
     .option("--opencode-dir <dir>", "override the OpenCode data directory")
     .option("--cursor-dir <dir>", "override the Cursor CLI chats directory")
+    .option("--cursor-desktop-dir <dir>", "override the Cursor editor User directory")
     .option("--copilot-dir <dir>", "override the GitHub Copilot CLI session-state directory")
     .option(
       "--vscode-copilot-dir <dir>",
@@ -269,6 +277,7 @@ export function registerSyncCommands(ctx: CliContext): void {
         geminiDir?: string;
         opencodeDir?: string;
         cursorDir?: string;
+        cursorDesktopDir?: string;
         copilotDir?: string;
         vscodeCopilotDir?: string;
         atifDir?: string;
@@ -287,6 +296,7 @@ export function registerSyncCommands(ctx: CliContext): void {
             geminiDir: commandOptions.geminiDir,
             opencodeDir: commandOptions.opencodeDir,
             cursorDir: commandOptions.cursorDir,
+            cursorDesktopDir: commandOptions.cursorDesktopDir,
             copilotDir: commandOptions.copilotDir,
             vscodeCopilotDir: commandOptions.vscodeCopilotDir,
             atifDir: commandOptions.atifDir,

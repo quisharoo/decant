@@ -17,6 +17,7 @@ For how sync discovers, re-reads, and stores each source, see
 | Gemini CLI | `~/.gemini/tmp` | `DECANT_GEMINI_DIR` | `--gemini-dir` |
 | OpenCode | `~/.local/share/opencode` | `DECANT_OPENCODE_DIR` | `--opencode-dir` |
 | Cursor CLI | `~/.cursor/chats` | `DECANT_CURSOR_DIR` | `--cursor-dir` |
+| Cursor editor (experimental) | Cursor's `User` directory | `DECANT_CURSOR_DESKTOP_DIR` | `--cursor-desktop-dir` |
 | GitHub Copilot CLI | `~/.copilot/session-state` | `DECANT_COPILOT_DIR` | `--copilot-dir` |
 | Copilot Chat in VS Code | VS Code's `User` directory | `DECANT_VSCODE_COPILOT_DIR` | `--vscode-copilot-dir` |
 | ATIF trajectories | `~/.decant/atif` | `DECANT_ATIF_DIR` | `--atif-dir` |
@@ -115,9 +116,19 @@ no conversation. A subagent's store has no `meta.json`, so Decant reads it
 when the store names its parent chat and files it under that chat.
 
 The Cursor editor is experimental. Decant reads its chats read-only from
-`globalStorage/state.vscdb` in Cursor's `User` directory, or in
-`DECANT_CURSOR_DESKTOP_DIR`. Cursor does not document this format, so a release
-can change it.
+`globalStorage/state.vscdb` in Cursor's `User` directory, or in the directory that
+`DECANT_CURSOR_DESKTOP_DIR` or `--cursor-desktop-dir` names. Cursor does not document
+this format, so a release can change it. Cursor's `User` directory is
+`~/Library/Application Support/Cursor/User` on macOS, `%APPDATA%\Cursor\User`
+on Windows, and `~/.config/Cursor/User` on Linux.
+
+Each sync reads every chat from one snapshot of the database. A message that a
+chat lists but Cursor never stored is skipped. A chat larger than Decant's
+record limit is reported as an `unparsed_line` issue instead of being dropped.
+When a workspace's database cannot be read, a chat already in the archive
+keeps its stored copy and project until a later sync can read it. Cursor
+writes editor state to the same database many times a minute, so `watch` and
+`serve` sync only when the chat rows themselves change.
 
 Cursor records no token usage, so Decant shows tokens and cost for Cursor
 sessions as unavailable instead of $0. `--path` also accepts a Cursor

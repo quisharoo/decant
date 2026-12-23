@@ -7,6 +7,8 @@ import { closeDb, openDb } from "../src/db.ts";
 import { sync } from "../src/ingest.ts";
 import type { Json } from "../src/model.ts";
 import { search } from "../src/query.ts";
+import { MAX_RECORD_BYTES } from "../src/sources/shared.ts";
+import { cursorDesktopEvents } from "../src/watch.ts";
 
 const rootDir = mkdtempSync(join(tmpdir(), "decant-cursor-desktop-"));
 afterAll(() => rmSync(rootDir, { recursive: true, force: true }));
@@ -91,7 +93,7 @@ describe("Cursor desktop ingest", () => {
       expect(sync(db, config)).toMatchObject({
         ingested: 1,
         failed: 0,
-        issuesByCode: { unparsed_line: 1 },
+        issues: 0,
       });
       expect(
         db.query("SELECT tool, title, cwd, model, started_at, ended_at FROM session").all(),
@@ -185,5 +187,70 @@ describe("Cursor desktop ingest", () => {
     } finally {
       closeDb(db);
     }
+  });
+
+  test("a chat too large to read is reported, not dropped in silence", () => {
+    const { cursor, config, dbPath } = stage("oversized");
+    cursor
+      .query("INSERT INTO cursorDiskKV(key, value) VALUES ('composerData:big', ?1)")
+      .run(Buffer.alloc(MAX_RECORD_BYTES + 1, 0x20));
+    const db = openDb(dbPath);
+    try {
+      expect(sync(db, config)).toMatchObject({
+        ingested: 2,
+        issuesByCode: { unparsed_line: 1 },
+      });
+    } finally {
+      closeDb(db);
+      cursor.close();
+    }
+  });
+
+  test("a chat whose workspace cannot be read keeps its project until the next sync", () => {
+    const { cursor, config, userDir, dbPath } = stage("locked");
+    cursor.run("DELETE FROM ItemTable");
+    const workspaceDir = join(userDir, "workspaceStorage", "w1");
+    const workspace = stateDb(workspaceDir);
+    writeFileSync(
+      join(workspaceDir, "workspace.json"),
+      JSON.stringify({ folder: "file:///decant-fixture/app" }),
+    );
+    put(workspace, "ItemTable", "composer.composerData", { allComposers: [{ composerId: "c1" }] });
+    workspace.close();
+    const workspaceDbPath = join(workspaceDir, "state.vscdb");
+    const db = openDb(dbPath);
+    try {
+      expect(sync(db, config).ingested).toBe(1);
+      rmSync(workspaceDbPath);
+      writeFileSync(workspaceDbPath, "not a database");
+      put(cursor, "cursorDiskKV", "bubbleId:c1:gone", { type: 2, text: "late flamingo" });
+      expect(sync(db, config)).toMatchObject({ ingested: 0, skipped: 1 });
+      expect(db.query("SELECT cwd FROM session").get()).toEqual({ cwd: "/decant-fixture/app" });
+
+      rmSync(workspaceDbPath);
+      const restored = stateDb(workspaceDir);
+      put(restored, "ItemTable", "composer.composerData", { allComposers: [{ composerId: "c1" }] });
+      restored.close();
+      expect(sync(db, config).ingested).toBe(1);
+      expect(db.query("SELECT cwd FROM session").get()).toEqual({ cwd: "/decant-fixture/app" });
+      expect(search(db, "flamingo", 10)).toHaveLength(1);
+    } finally {
+      closeDb(db);
+      cursor.close();
+    }
+  });
+});
+
+describe("watching the Cursor editor database", () => {
+  test("only a change to chat rows asks for a sync", () => {
+    const { cursor, userDir } = stage("watch");
+    const accepts = cursorDesktopEvents(join(userDir, "globalStorage"));
+    put(cursor, "ItemTable", "workbench.panel.state", { open: true });
+    expect(accepts(null)).toBe(false);
+    expect(accepts("state.vscdb-wal")).toBe(false);
+    put(cursor, "cursorDiskKV", "bubbleId:c1:gone", { type: 2, text: "late flamingo" });
+    expect(accepts("state.vscdb-wal")).toBe(true);
+    expect(accepts(null)).toBe(false);
+    cursor.close();
   });
 });

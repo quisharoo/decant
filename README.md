@@ -62,6 +62,7 @@ else, or for per-agent details, see [Sources](docs/sources.md).
 | Gemini CLI | `~/.gemini/tmp` | Recorded |
 | OpenCode 1.2 and later | `~/.local/share/opencode` | Recorded |
 | Cursor CLI | `~/.cursor/chats` | Not recorded by Cursor |
+| Cursor editor (experimental) | Cursor's `User` directory | Not recorded by Cursor |
 | GitHub Copilot CLI | `~/.copilot/session-state` | Recorded, priced at the model's API rates |
 | Copilot Chat in VS Code | VS Code's `User` directory | VS Code builds from April 2026 on, as a rough estimate |
 | Hermes Agent | `~/.hermes` | Recorded per session and model, not per message |

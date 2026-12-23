@@ -44,6 +44,7 @@ import { parseCodexSession } from "../src/sources/codex.ts";
 import { block } from "../src/sources/shared.ts";
 import { totals } from "../src/stats.ts";
 import { tokenEconomicsForSession } from "../src/token-economics.ts";
+import { buildCursorDesktopUser } from "./cursor-desktop-fixture.ts";
 import { buildCursorChat } from "./cursor-fixture.ts";
 import { decodeGoldenRows, GOLDEN_NOW, ROW_QUERIES } from "./golden-rows.ts";
 import { buildHermesDb, buildHermesFixtureDb } from "./hermes-fixture.ts";
@@ -129,6 +130,8 @@ function stageFixtures(dir: string): IngestConfig {
     `${JSON.stringify({ mcp: { servers: { dosu: { type: "remote", url: "https://example.invalid/mcp" } } } })}\n`,
   );
   buildCursorChat(join(cursorDir, "synthetic-workspace", "sample"));
+  const cursorDesktopDir = join(dir, "sources", "cursor-desktop", "User");
+  buildCursorDesktopUser(cursorDesktopDir);
   for (const session of ["resumed", "sample"]) {
     write(
       join(copilotDir, session, "events.jsonl"),
@@ -165,6 +168,7 @@ function stageFixtures(dir: string): IngestConfig {
     opencodeDir,
     opencodeConfigPath,
     cursorDir,
+    cursorDesktopDir,
     copilotDir,
     vscodeCopilotDir,
     atifDir,
@@ -2516,7 +2520,7 @@ describe("sync", () => {
     const db = openFreshDb(dir);
 
     const report = sync(db, config);
-    expect(report).toMatchObject({ scanned: 26, ingested: 26, skipped: 0, issues: 0, failed: 0 });
+    expect(report).toMatchObject({ scanned: 28, ingested: 28, skipped: 0, issues: 0, failed: 0 });
 
     for (const [name, sql] of Object.entries(ROW_QUERIES)) {
       expect(canonicalizeRows(decodeGoldenRows(rows(db, sql)), dir), name).toEqual(
@@ -2540,7 +2544,7 @@ describe("sync", () => {
       WHERE key = (SELECT key FROM recommendation WHERE kind = 'signal' AND key != 'signal:historical' LIMIT 1)
     `);
     const noOpReport = sync(db, config);
-    expect(noOpReport).toMatchObject({ scanned: 26, ingested: 0, skipped: 26, failed: 0 });
+    expect(noOpReport).toMatchObject({ scanned: 28, ingested: 0, skipped: 28, failed: 0 });
     expect(
       db
         .query(
@@ -2559,7 +2563,7 @@ describe("sync", () => {
     ).toEqual({ impact_label: null, impact_label_checked: 1 });
     db.exec("UPDATE recommendation SET score = 12345 WHERE key = 'catalog:agents-md'");
     const secondNoOpReport = sync(db, config);
-    expect(secondNoOpReport).toMatchObject({ scanned: 26, ingested: 0, skipped: 26, failed: 0 });
+    expect(secondNoOpReport).toMatchObject({ scanned: 28, ingested: 0, skipped: 28, failed: 0 });
     expect(
       db.query("SELECT score FROM recommendation WHERE key = 'catalog:agents-md'").get(),
     ).toEqual({ score: 12345 });

@@ -10,12 +10,12 @@
   },
   {
     "mcp_server": "docs",
-    "tools": 3,
-    "calls": 3,
-    "errors": 0,
+    "tools": 4,
+    "calls": 4,
+    "errors": 1,
     "p50_ms": 1000,
     "p95_ms": 2000,
-    "last_used_at": "2026-10-12T06:21:06.000Z"
+    "last_used_at": "2026-11-01T10:00:40.000Z"
   },
   {
     "mcp_server": "exa",

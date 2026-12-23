@@ -92,6 +92,26 @@
     ]
   },
   {
+    "key": "cursor-test-model",
+    "sessions": 2,
+    "usage_sessions": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "est_reasoning_tokens": 0,
+    "estimated_cost_usd": 0,
+    "recorded_models": [
+      {
+        "model": "cursor-test-model",
+        "provider": null,
+        "sessions": 2,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "estimated_cost_usd": 0
+      }
+    ]
+  },
+  {
     "key": "example-model",
     "sessions": 2,
     "usage_sessions": 2,
@@ -130,6 +150,17 @@
         "estimated_cost_usd": 0.00016880000000000004
       }
     ]
+  },
+  {
+    "key": "(unknown)",
+    "sessions": 1,
+    "usage_sessions": 0,
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "reasoning_tokens": 0,
+    "est_reasoning_tokens": 0,
+    "estimated_cost_usd": 0,
+    "recorded_models": []
   },
   {
     "key": "claude-haiku-4-5",
@@ -188,26 +219,6 @@
         "input_tokens": 900,
         "output_tokens": 240,
         "estimated_cost_usd": 0.0055
-      }
-    ]
-  },
-  {
-    "key": "cursor-test-model",
-    "sessions": 1,
-    "usage_sessions": 0,
-    "input_tokens": 0,
-    "output_tokens": 0,
-    "reasoning_tokens": 0,
-    "est_reasoning_tokens": 0,
-    "estimated_cost_usd": 0,
-    "recorded_models": [
-      {
-        "model": "cursor-test-model",
-        "provider": null,
-        "sessions": 1,
-        "input_tokens": 0,
-        "output_tokens": 0,
-        "estimated_cost_usd": 0
       }
     ]
   },

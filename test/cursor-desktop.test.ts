@@ -241,6 +241,28 @@ describe("Cursor desktop ingest", () => {
   });
 });
 
+describe("Cursor editor format drift", () => {
+  test("an unknown message type is reported once and the rest is kept", () => {
+    const { cursor, config, dbPath } = stage("drift");
+    put(cursor, "cursorDiskKV", "composerData:c1", {
+      fullConversationHeadersOnly: ["z1", "n1", "n2"].map((bubbleId) => ({ bubbleId })),
+    });
+    put(cursor, "cursorDiskKV", "bubbleId:c1:n1", { type: 7, text: "new kind" });
+    put(cursor, "cursorDiskKV", "bubbleId:c1:n2", { type: 7, text: "another" });
+    const db = openDb(dbPath);
+    try {
+      expect(sync(db, config)).toMatchObject({
+        ingested: 1,
+        issuesByCode: { unknown_record_type: 1 },
+      });
+      expect(search(db, "pelican", 10)).toHaveLength(1);
+    } finally {
+      closeDb(db);
+      cursor.close();
+    }
+  });
+});
+
 describe("watching the Cursor editor database", () => {
   test("only a change to chat rows asks for a sync", () => {
     const { cursor, userDir } = stage("watch");

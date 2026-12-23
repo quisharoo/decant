@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { IngestConfig } from "../../src/ingest.ts";
+import { buildCursorDesktopUser } from "../cursor-desktop-fixture.ts";
 import { buildCursorChat } from "../cursor-fixture.ts";
 import { buildHermesFixtureDb } from "../hermes-fixture.ts";
 import { buildOpenCodeFixtureDb } from "../opencode-fixture.ts";
@@ -13,6 +14,7 @@ export function stageFixtures(caseDir: string, fixtures: string[]): IngestConfig
   const geminiDir = join(caseDir, "sources", "gemini");
   const opencodeDir = join(caseDir, "sources", "opencode");
   const cursorDir = join(caseDir, "sources", "cursor");
+  const cursorDesktopDir = join(caseDir, "sources", "cursor-desktop", "User");
   const copilotDir = join(caseDir, "sources", "copilot", "session-state");
   const vscodeCopilotDir = join(caseDir, "sources", "vscode", "User");
   const atifDir = join(caseDir, "sources", "atif");
@@ -46,6 +48,8 @@ export function stageFixtures(caseDir: string, fixtures: string[]): IngestConfig
     } else if (fixture.startsWith("fixtures/pi/")) {
       mkdirSync(piProjectDir, { recursive: true });
       copyFileSync(source, join(piProjectDir, `2026-11-01T10-00-00-000Z_${name}`));
+    } else if (fixture.startsWith("fixtures/cursor-desktop/")) {
+      if (!existsSync(cursorDesktopDir)) buildCursorDesktopUser(cursorDesktopDir);
     } else if (fixture.startsWith("fixtures/cursor/")) {
       const chat = basename(dirname(source));
       buildCursorChat(join(cursorDir, "synthetic-workspace", chat), chat);
@@ -80,6 +84,7 @@ export function stageFixtures(caseDir: string, fixtures: string[]): IngestConfig
     opencodeDir,
     opencodeConfigPath,
     cursorDir,
+    cursorDesktopDir,
     copilotDir,
     vscodeCopilotDir,
     atifDir,

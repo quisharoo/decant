@@ -14,6 +14,7 @@ import { stripGoldenVolatility } from "../scripts/golden-normalize.ts";
 import { runCli } from "../src/cli.ts";
 import { compareCodePoints } from "../src/order.ts";
 import { DECANT_VERSION } from "../src/version.ts";
+import { buildCursorDesktopUser } from "./cursor-desktop-fixture.ts";
 import { buildCursorChat, cursorFixtureNames } from "./cursor-fixture.ts";
 import { buildHermesFixtureDb } from "./hermes-fixture.ts";
 import { buildOpenCodeFixtureDb } from "./opencode-fixture.ts";
@@ -43,6 +44,7 @@ function stageFixtures(caseDir: string): {
   opencodeDir: string;
   opencodeConfigPath: string;
   cursorDir: string;
+  cursorDesktopDir: string;
   copilotDir: string;
   vscodeCopilotDir: string;
   atifDir: string;
@@ -54,6 +56,7 @@ function stageFixtures(caseDir: string): {
   const geminiDir = join(caseDir, "sources", "gemini");
   const opencodeDir = join(caseDir, "sources", "opencode");
   const cursorDir = join(caseDir, "sources", "cursor");
+  const cursorDesktopDir = join(caseDir, "sources", "cursor-desktop", "User");
   const copilotDir = join(caseDir, "sources", "copilot", "session-state");
   const vscodeCopilotDir = join(caseDir, "sources", "vscode", "User");
   const atifDir = join(caseDir, "sources", "atif");
@@ -91,6 +94,7 @@ function stageFixtures(caseDir: string): {
     opencodeConfigPath,
     `${JSON.stringify({ mcp: { servers: { dosu: { type: "remote", url: "https://example.invalid/mcp" } } } })}\n`,
   );
+  buildCursorDesktopUser(cursorDesktopDir);
   for (const chat of cursorFixtureNames()) {
     buildCursorChat(join(cursorDir, "synthetic-workspace", chat), chat);
   }
@@ -125,6 +129,7 @@ function stageFixtures(caseDir: string): {
     opencodeDir,
     opencodeConfigPath,
     cursorDir,
+    cursorDesktopDir,
     copilotDir,
     vscodeCopilotDir,
     atifDir,
@@ -203,6 +208,7 @@ describe("CLI golden parity", () => {
       opencodeDir,
       opencodeConfigPath,
       cursorDir,
+      cursorDesktopDir,
       copilotDir,
       vscodeCopilotDir,
       atifDir,
@@ -227,7 +233,7 @@ describe("CLI golden parity", () => {
         "--cursor-dir",
         cursorDir,
         "--cursor-desktop-dir",
-        `${cursorDir}-desktop`,
+        cursorDesktopDir,
         "--copilot-dir",
         copilotDir,
         "--vscode-copilot-dir",

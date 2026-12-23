@@ -121,6 +121,40 @@
     ]
   },
   {
+    "path": "/decant-fixture/cursor-editor",
+    "name": "cursor-editor",
+    "sessions": 1,
+    "usage_sessions": 0,
+    "estimated_cost_usd": 0,
+    "last_seen_at": "2026-11-01T10:01:30.000Z",
+    "is_worktree": false,
+    "root_path": "/decant-fixture/cursor-editor",
+    "worktree_label": null,
+    "worktree_tool": null,
+    "root_source": "self",
+    "worktree_count": 0,
+    "session_tools": [
+      "cursor"
+    ]
+  },
+  {
+    "path": "/decant-fixture/cursor-legacy",
+    "name": "cursor-legacy",
+    "sessions": 1,
+    "usage_sessions": 0,
+    "estimated_cost_usd": 0,
+    "last_seen_at": "2026-10-31T10:00:30.000Z",
+    "is_worktree": false,
+    "root_path": "/decant-fixture/cursor-legacy",
+    "worktree_label": null,
+    "worktree_tool": null,
+    "root_source": "self",
+    "worktree_count": 0,
+    "session_tools": [
+      "cursor"
+    ]
+  },
+  {
     "path": "/tmp/example",
     "name": "example",
     "sessions": 1,

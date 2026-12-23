@@ -150,6 +150,16 @@
     "timestamp": "2026-10-01T10:01:09.300Z"
   },
   {
+    "tool": "cursor",
+    "source_session_id": "desktop-current",
+    "seq": 1,
+    "path": "/decant-fixture/cursor-editor/src/index.ts",
+    "rel_path": "src/index.ts",
+    "ext": "ts",
+    "operation": "read",
+    "timestamp": "2026-11-01T10:00:20.000Z"
+  },
+  {
     "tool": "gemini",
     "source_session_id": "gemini-synthetic",
     "seq": 1,

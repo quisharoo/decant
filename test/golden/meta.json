@@ -16,6 +16,8 @@
     "fixtures/codex/sample.jsonl",
     "fixtures/copilot/resumed/events.jsonl",
     "fixtures/copilot/sample/events.jsonl",
+    "fixtures/cursor-desktop/User/globalStorage/state.sql",
+    "fixtures/cursor-desktop/User/workspaceStorage/7c2e41/state.sql",
     "fixtures/cursor/sample/store.json",
     "fixtures/gemini/mcp.jsonl",
     "fixtures/gemini/sample.jsonl",
